@@ -1,32 +1,129 @@
-        %include 'header.inc.asm'
+        default rel                    ; use RIP-relative addressing by default
+
+        %include 'utils.inc.asm'
 
         global _start
 
-; constants
+        section .ro_data
 
-; https://www.chromium.org/chromium-os/developer-library/reference/linux-constants/syscalls/
-        SYS_WRITE equ 1
-        SYS_EXIT equ 60
-        STDOUT equ 1
+filename_z:
+        db "data/day1-sample.txt", 0
+usage_z:
+        db "Usage: day1 <input file>", 0x0a, 0
 
-        section .data
-meow:
-        db "Meow!", 0ah
-        meow_len equ $-meow
+        section .bss
+fd:
+        resd 1
+        line_buf_size equ 256
+line_buf:
+        resb line_buf_size
+counts:
+        resd 1000
 
         section .text
 
 _start:
-        mov rax, SYS_WRITE             ; syscall(SYS_WRITE, STDOUT, hello, hello_len)
-        mov rdi, STDOUT
-        mov rsi, meow
-        mov rdx, meow_len
-        syscall                        ; sys_write returns number of bytes written
-        push rax
+        cmp [rsp], 2                   ; argc is passed in as [rsp]
+        je .args_ok
+        mov rdi, usage_z
+        call panic
 
-        mov rax, SYS_EXIT              ; syscall(SYS_EXIT, ret - meow_len)
-        pop rdi
-        sub rdi, meow_len
-        syscall
+.args_ok:
+        mov rdi, [rsp + 16]            ; argv[1]
+        call open_for_read_or_die
+        mov [fd], eax
 
-%include 'footer.inc.asm'
+        call read_lines_and_count
+        call find_highest3
+
+        mov rdi, rax
+        mov rsi, line_buf
+        call itoa
+
+        call append_newline_to_line_buf
+
+        mov rdi, line_buf
+        call write_stdout_or_die
+
+        mov rdi, 0
+        call exit
+
+append_newline_to_line_buf:
+        mov rdi, line_buf
+        mov al, 0x0a
+        call append_char
+        ret
+
+; find highest 3 values, multiply them together; clobbers counts
+find_highest3:                         ; --> rax
+        push rbx
+        push r12
+        mov rbx, 1                     ; track the 3 values multiplied together
+        mov r12, 0
+.loop:
+        call get_highest_count_index
+        imul rbx, rax
+        shl rax, 2                     ; clear out that count
+        add rax, counts
+        mov [rax], 0
+
+        inc r12
+        cmp r12, 3
+        jl .loop
+
+        mov rax, rbx
+
+        pop r12
+        pop rbx
+        ret
+
+; find the number with highest count
+get_highest_count_index:               ; --> (rax index, ecx value)
+        mov ecx, -1                    ; highest so far
+        mov rax, 0                     ; highest index
+        mov rdx, 0                     ; current index
+        mov rsi, counts                ; pointer at current value
+
+.loop:
+        cmp dword [rsi], ecx
+        jl .skip
+        mov ecx, [rsi]
+        mov rax, rdx
+.skip:
+        inc rdx
+        add rsi, 4
+        cmp rdx, 1000
+        jl .loop
+
+        ret
+
+; read all lines, increment numbers in 'count'
+read_lines_and_count:
+
+.loop:
+        call read_and_process_line
+        cmp rax, 0
+        jne .loop
+
+        ret
+
+; read one line, convert to number, increment count[number]
+read_and_process_line:                 ; -> rax = 0 iff eof
+        mov rdi, [fd]
+        mov rsi, line_buf
+        mov rdx, line_buf_size
+        call read_line
+
+        cmp rax, 0
+        je .out
+
+        mov rdi, line_buf
+        call atoi                      ; rax now contains parsed number
+
+        shl rax, 2                     ; multiply by word size (4)
+        add rax, counts
+        inc [rax]
+
+        mov rax, 1
+.out:
+        ret

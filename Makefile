@@ -1,8 +1,8 @@
-AS := nasm
-ASFLAGS := -f bin
+ASFLAGS := -f elf64
 BINS := day1
+O_FILES := $(patsubst %,bin/%.o,$(BINS))
 BIN_FILES := $(patsubst %,bin/%,$(BINS))
-DEPS := $(patsubst %,%.d,$(BIN_FILES))
+DEPS := $(patsubst %,%.d,$(O_FILES))
 
 .PHONY: all clean
 all: $(BIN_FILES)
@@ -13,9 +13,12 @@ clean:
 bin:
 	mkdir -p bin
 
-$(BIN_FILES): bin/%: src/%.asm bin
-	nasm -I src/ $(ASFLAGS) -MD $(@:%=%.d) -MT $@ -o $@ $<
-	@chmod +x $@
+$(O_FILES): bin/%.o: src/%.asm | bin
+	nasm -g -I src/ $(ASFLAGS) -MD $(@:%=%.d) -MT $@ -o $@ $<
+	@ls -l $@
+
+$(BIN_FILES): bin/%: bin/%.o | bin
+	ld $(LDFLAGS) $< -o $@
 	@ls -l $@
 
 -include $(DEPS)
