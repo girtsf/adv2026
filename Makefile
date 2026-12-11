@@ -1,5 +1,5 @@
 ASFLAGS := -f elf64
-BINS := day1
+BINS := day1 day2
 O_FILES := $(patsubst %,bin/%.o,$(BINS))
 BIN_FILES := $(patsubst %,bin/%,$(BINS))
 DEPS := $(patsubst %,%.d,$(O_FILES))
