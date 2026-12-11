@@ -18,6 +18,8 @@ line_buf:
         input_buf_size equ 2048
 input_buf:
         resb input_buf_size
+part2_buf:
+        resb input_buf_size
 counts:
         resd 1000
 
@@ -35,8 +37,9 @@ _start:
         mov [fd], eax
 
         call read_input
+        mov rbx, input_buf
         call part1
-        call print_rax
+        call part2
 
         mov rdi, 0
         call exit
@@ -48,8 +51,7 @@ read_input:
         call read_line
         ret
 
-part1:                                 ; -> rax
-        mov rbx, input_buf             ; ptr
+part1:                                 ; (const char *rbx)-> rax
         mov r9, 0                      ; distance so far
         mov r10, 0                     ; previous color "pos"
 .loop:
@@ -67,6 +69,7 @@ part1:                                 ; -> rax
 
 .done:
         mov rax, r9
+        call print_rax
         ret
 
 distance_to_previous:                  ; distance to get from (r10 -> rcx) -> rax
@@ -101,13 +104,71 @@ color_to_pos:                          ; (char cl) -> rax
 .done:
         ret
 
+        section .rodata
+char_seq:
+        db "rvbgyo", 0
+        section .text
+
+part2:
+        mov rbx, char_seq              ; char*
+        mov r12, part2_buf
+.loop:
+        mov cl, byte [rbx]
+        inc rbx
+        cmp cl, 0
+        je .done
+
+        call count_char
+.loop2:  ; add <rax> copies of <cl> to *r12++
+        cmp rax, 0
+        je .loop
+        mov byte [r12], cl
+        inc r12
+        dec rax
+        jmp .loop2
+.done:
+        mov byte [r12], 0
+
+        mov rbx, part2_buf
+        call part1
+        ret
+
+; counts number of char $cl in input_buf
+count_char:                            ; (char cl) -> rax
+        push rbx
+        mov rbx, input_buf
+        mov rax, 0
+.loop:
+        cmp byte [rbx], 0
+        je .done
+        cmp byte [rbx], cl
+        jne .skip
+        inc rax
+.skip:
+        inc rbx
+        jmp .loop
+.done:
+        pop rbx
+        ret
+
 print_rax:
+        push rax
+        push rdi
+        push rdx
+        push rsi
+
         mov rdi, rax
         mov rsi, line_buf
         call itoa
         call append_newline_to_line_buf
         mov rdi, line_buf
         call write_stdout_or_die
+
+        pop rsi
+        pop rdx
+        pop rdi
+        pop rax
+        ret
 
 append_newline_to_line_buf:
         mov rdi, line_buf
