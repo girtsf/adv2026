@@ -6,8 +6,6 @@
 
         section .ro_data
 
-filename_z:
-        db "data/day1-sample.txt", 0
 usage_z:
         db "Usage: day1 <input file>", 0x0a, 0
 
