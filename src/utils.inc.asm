@@ -94,6 +94,14 @@ putc:                                  ; (char al)
 itoa:                                  ; (int rdi, charz* rsi)
         mov r8, 10
         cmp rdi, 0
+        jne .check_neg
+
+        mov [rsi], '0'                 ; rdi == 0
+        inc rsi
+        mov [rsi], 0
+        ret
+
+.check_neg:
         jg .start_loop
         mov [rsi], '-'
         inc rsi

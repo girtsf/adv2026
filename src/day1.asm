@@ -34,19 +34,24 @@ _start:
         mov [fd], eax
 
         call read_lines_and_count
+
         call find_highest3
+        call print_rax
 
-        mov rdi, rax
-        mov rsi, line_buf
-        call itoa
-
-        call append_newline_to_line_buf
-
-        mov rdi, line_buf
-        call write_stdout_or_die
+        call find_lowest3
+        call print_rax
 
         mov rdi, 0
         call exit
+
+print_rax:
+        mov rdi, rax
+        mov rsi, line_buf
+        call itoa
+        call append_newline_to_line_buf
+        mov rdi, line_buf
+        call write_stdout_or_die
+        ret
 
 append_newline_to_line_buf:
         mov rdi, line_buf
@@ -56,12 +61,26 @@ append_newline_to_line_buf:
 
 ; find highest 3 values, multiply them together; clobbers counts
 find_highest3:                         ; --> rax
+        mov rcx, get_highest_count_index
+        call find3
+        ret
+
+; find lowest 3 values, multiply them together; clobbers counts
+find_lowest3:                          ; --> rax
+        mov rcx, get_lowest_count_index
+        call find3
+        ret
+
+; find 3 values, multiply them together; clobbers counts
+find3:                                 ; (finder_func* rcx)--> rax
         push rbx
         push r12
         mov rbx, 1                     ; track the 3 values multiplied together
         mov r12, 0
 .loop:
-        call get_highest_count_index
+        push rcx
+        call rcx
+        pop rcx
         imul rbx, rax
         shl rax, 2                     ; clear out that count
         add rax, counts
@@ -87,6 +106,28 @@ get_highest_count_index:               ; --> (rax index, ecx value)
 .loop:
         cmp dword [rsi], ecx
         jl .skip
+        mov ecx, [rsi]
+        mov rax, rdx
+.skip:
+        inc rdx
+        add rsi, 4
+        cmp rdx, 1000
+        jl .loop
+
+        ret
+
+; find the number with lowest non-zero count
+get_lowest_count_index:                ; --> (rax index, ecx value)
+        mov ecx, 0x7fffffff            ; lowest so far
+        mov rax, 0                     ; lowest index
+        mov rdx, 0                     ; current index
+        mov rsi, counts                ; pointer at current value
+
+.loop:
+        cmp dword [rsi], 0
+        je .skip
+        cmp dword [rsi], ecx
+        jg .skip
         mov ecx, [rsi]
         mov rax, rdx
 .skip:
